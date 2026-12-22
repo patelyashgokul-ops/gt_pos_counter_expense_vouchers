@@ -25,7 +25,11 @@ class TestPhaseOne(ExpenseCommon):
         self.assertTrue(self.other_currency_config.pev_require_receipt)
 
     def test_03_mapping(self):
-        self.company.with_user(self.accountant).write({'pev_journal_id': self.company_data['default_journal_misc'].id})
+        vals = {'pev_journal_id': self.company_data['default_journal_misc'].id}
+        with self.assertRaises(AccessError):
+            self.company.with_user(self.accountant).write(vals)
+        self.accountant.sudo().group_ids |= self.env.ref('base.group_erp_manager')
+        self.company.with_user(self.accountant).write(vals)
         self.assertEqual(self.config.sudo()._pev_cash_journal(), self.cash_pm1.journal_id)
 
     def test_04_invalid_clearing(self):

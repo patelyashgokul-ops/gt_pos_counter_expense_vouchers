@@ -8,14 +8,14 @@ SEQ = 'gt.pos.expense.voucher'
 
 def check_mapping_rights(env):
     if not env.su and not (env.user.has_group(ROLE) and env.user.has_group(FINANCE)):
-        raise AccessError(_("Financial configuration requires both expense accountant and accounting administrator rights."))
+        raise AccessError(env._("Financial configuration requires both expense accountant and accounting administrator rights."))
 
 
 def validate_account(account, company, kind):
     if not (account and account.active and account.account_type == kind
             and account.filtered_domain(account._check_company_domain(company))
             and (not account.currency_id or account.currency_id == company.currency_id)):
-        raise ValidationError(_("Select an active account of the correct type for this company and currency."))
+        raise ValidationError(company.env._("Select an active account of the correct type for this company and currency."))
 
 
 class Company(models.Model):
@@ -39,9 +39,15 @@ class Company(models.Model):
         records._ensure_pev_sequence()
         return records
 
+    def write(self, vals):
+        if {'pev_clearing_id', 'pev_journal_id'} & vals.keys():
+            check_mapping_rights(self.env)
+            if not self.env.su and self - self.env.companies:
+                raise AccessError(_("Activate the company before changing its accounts."))
+        return super().write(vals)
+
     @api.constrains('pev_clearing_id', 'pev_journal_id')
     def _check_pev_settings(self):
-        check_mapping_rights(self.env)
         for company in self:
             if not self.env.su and company not in self.env.companies:
                 raise AccessError(_("Activate this company before editing its settings."))
@@ -76,6 +82,11 @@ class PosConfig(models.Model):
     pev_require_receipt = fields.Boolean('Require Receipt Evidence', default=True)
     pev_user_ids = fields.Many2many('res.users', 'gt_pev_counter_user_rel', 'config_id', 'user_id',
                                    string='Assigned cashiers and managers', copy=False)
+
+    def write(self, vals):
+        if {'pev_enabled', 'pev_require_receipt', 'pev_user_ids'} & vals.keys():
+            self._check_pev_admin()
+        return super().write(vals)
 
     @api.constrains('pev_enabled', 'pev_require_receipt', 'pev_user_ids')
     def _check_pev_admin(self):

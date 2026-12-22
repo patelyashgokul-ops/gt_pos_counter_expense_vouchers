@@ -19,10 +19,10 @@ STATES = [('draft', 'Draft'), ('pending_review', 'Pending Review'), ('needs_corr
           ('approved', 'Approved'), ('posted', 'Posted'), ('cancelled', 'Cancelled')]
 
 
-def prepare_receipt(vals):
+def prepare_receipt(env, vals):
     if 'receipt_binary' not in vals:
         if vals.get('receipt_filename'):
-            raise ValidationError(_("Upload the receipt with its filename."))
+            raise ValidationError(env._("Upload the receipt with its filename."))
         vals.pop('receipt_filename', None)
         return
     value = vals['receipt_binary']
@@ -38,13 +38,13 @@ def prepare_receipt(vals):
         raw = value.content
     else:
         if not isinstance(value, (str, bytes)) or len(value) > 4 * ((LIMIT + 2) // 3):
-            raise ValidationError(_("Provide a base64 receipt up to 5 MB."))
+            raise ValidationError(env._("Provide a base64 receipt up to 5 MB."))
         try:
             raw = base64.b64decode(value, validate=True)
         except ValueError as exc:
-            raise ValidationError(_("Malformed receipt encoding.")) from exc
+            raise ValidationError(env._("Malformed receipt encoding.")) from exc
     if not raw or len(raw) > LIMIT:
-        raise ValidationError(_("Receipt must be nonempty and at most 5 MB."))
+        raise ValidationError(env._("Receipt must be nonempty and at most 5 MB."))
     try:
         with Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG']) as image:
             fmt = image.format
@@ -54,11 +54,11 @@ def prepare_receipt(vals):
         with Image.open(io.BytesIO(raw)) as image:
             image.load()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
-        raise ValidationError(_("Upload a valid single JPEG or PNG image up to 20 megapixels.")) from exc
+        raise ValidationError(env._("Upload a valid single JPEG or PNG image up to 20 megapixels.")) from exc
     filename = filename or ('receipt.png' if fmt == 'PNG' else 'receipt.jpg')
     if not isinstance(filename, str) or not re.fullmatch(r'[\w-][\w .()-]{0,110}\.(png|jpe?g)', filename, re.I) or (
             filename.lower().endswith('.png') != (fmt == 'PNG') or '..' in filename):
-        raise ValidationError(_("Use a simple filename matching the receipt image format."))
+        raise ValidationError(env._("Use a simple filename matching the receipt image format."))
     vals.update(receipt_binary=BinaryBytes(raw, filename=filename), receipt_filename=filename)
 
 
@@ -69,13 +69,13 @@ class Voucher(models.Model):
     _order = 'expense_date desc, id desc'
     _check_company_auto = True
 
-    name = fields.Char('Voucher Number', required=True, readonly=True, copy=False)
+    name = fields.Char('Voucher Number', required=True, readonly=True, copy=False, default='New')
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company,
                                  index=True, ondelete='restrict')
-    currency_id = fields.Many2one('res.currency', required=True, readonly=True, ondelete='restrict')
+    currency_id = fields.Many2one('res.currency', default=lambda self: self.env.company.currency_id, required=True, readonly=True, ondelete='restrict')
     state = fields.Selection(STATES, required=True, default='draft', readonly=True, tracking=True, index=True)
-    pos_config_id = fields.Many2one('pos.config', 'Point of Sale', **dict(required=True, check_company=True,
-                                                                         ondelete='restrict', index=True))
+    pos_config_id = fields.Many2one('pos.config', 'Point of Sale', required=True, check_company=True,
+                                    ondelete='restrict', index=True)
     pos_session_id = fields.Many2one('pos.session', 'Session', required=True, check_company=True,
                                      ondelete='restrict', index=True)
     cashier_user_id = fields.Many2one('res.users', 'Cashier', required=True, readonly=True,
@@ -124,7 +124,7 @@ class Voucher(models.Model):
             if (type(amount) not in (int, float) or not 0 < amount < 1e15 or not math.isfinite(amount)
                     or currency.compare_amounts(amount, 0) <= 0 or currency.round(amount) != amount):
                 raise ValidationError(_("Enter a positive amount in company currency using its rounding increment."))
-        prepare_receipt(vals)
+        prepare_receipt(self.env, vals)
         if 'receipt_binary' in vals:
             vals['has_receipt'] = bool(vals['receipt_binary'])
 
