@@ -21,8 +21,9 @@ class Attachment(models.Model):
     def create(self, vals_list):
         if not self.env.su:
             for vals in vals_list:
-                if self._add_missing_default_values(vals).get('res_field') == 'receipt_binary' and (
-                        self._add_missing_default_values(vals).get('res_model') == SEQ):
+                model = vals.get('res_model', self.env.context.get('default_res_model'))
+                field = vals.get('res_field', self.env.context.get('default_res_field'))
+                if model == SEQ and field == 'receipt_binary':
                     raise AccessError(_("Upload receipts through a draft voucher."))
         return super().create(vals_list)
 

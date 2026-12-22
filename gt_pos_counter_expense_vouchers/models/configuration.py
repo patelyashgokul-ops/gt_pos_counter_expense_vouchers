@@ -35,6 +35,11 @@ class Company(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su and any(
+            v.get(key, self.env.context.get('default_' + key))
+            for v in vals_list for key in ('pev_clearing_id', 'pev_journal_id')
+        ):
+            check_mapping_rights(self.env)
         records = super().create(vals_list)
         records._ensure_pev_sequence()
         return records
@@ -49,8 +54,6 @@ class Company(models.Model):
     @api.constrains('pev_clearing_id', 'pev_journal_id')
     def _check_pev_settings(self):
         for company in self:
-            if not self.env.su and company not in self.env.companies:
-                raise AccessError(_("Activate this company before editing its settings."))
             enabled = self.env['pos.config'].sudo().with_context(active_test=False).search_count(
                 [('company_id', '=', company.id), ('pev_enabled', '=', True)])
             company._validate_pev_accounts(bool(enabled))
@@ -83,12 +86,17 @@ class PosConfig(models.Model):
     pev_user_ids = fields.Many2many('res.users', 'gt_pev_counter_user_rel', 'config_id', 'user_id',
                                    string='Assigned cashiers and managers', copy=False)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(v.get('pev_enabled') or v.get('pev_user_ids') for v in vals_list):
+            self._check_pev_admin()
+        return super().create(vals_list)
+
     def write(self, vals):
         if {'pev_enabled', 'pev_require_receipt', 'pev_user_ids'} & vals.keys():
             self._check_pev_admin()
         return super().write(vals)
 
-    @api.constrains('pev_enabled', 'pev_require_receipt', 'pev_user_ids')
     def _check_pev_admin(self):
         if not self.env.su and not self.env.user.has_group('point_of_sale.group_pos_manager'):
             raise AccessError(_("Only POS administrators can configure counter expenses."))

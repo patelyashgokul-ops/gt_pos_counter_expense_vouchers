@@ -5,14 +5,14 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import tagged, Form
+from odoo.tests import tagged, Form, HttpCase
 from odoo.tools import mute_logger
 
 from .common import ExpenseCommon
 
 
 @tagged('post_install', '-at_install')
-class TestPhaseOne(ExpenseCommon):
+class TestPhaseOne(ExpenseCommon, HttpCase):
 
     def test_01_views(self):
         for model in (self.model, self.category):
@@ -217,3 +217,47 @@ class TestPhaseOne(ExpenseCommon):
             form.amount = 2
             form.description = 'Paper'
         self.assertEqual(form.record.state, 'draft')
+
+    def test_receipt_http(self):
+        rec = self.draft()
+        rec.with_context(default_public=True, default_access_token='unsafe').write({'receipt_binary': self.png})
+        att = self.env['ir.attachment'].sudo().search([
+            ('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', 'receipt_binary')]).ensure_one()
+        self.assertFalse(att.public or att.access_token)
+        for user in (self.cashier, self.second, self.outsider):
+            self.authenticate(user.login, user.login)
+            for path in (f'/web/content/{att.id}', f'/web/content/{rec._name}/{rec.id}/receipt_binary'):
+                response = self.url_open(path)
+                if user == self.cashier:
+                    self.assertEqual(response.content, base64.b64decode(self.png))
+                else:
+                    self.assertIn(response.status_code, (403, 404))
+
+    def test_combined_roles_company(self):
+        rec = self.draft(receipt_binary=self.jpg)
+        self.manager.sudo().write({
+            'company_ids': [Command.link(self.foreign.company_id.id)],
+            'group_ids': [Command.link(self.env.ref('gt_pos_counter_expense_vouchers.group_cashier').id)],
+        })
+        foreign = rec.with_user(self.manager).with_context(allowed_company_ids=[self.foreign.company_id.id])
+        self.assertFalse(foreign.has_access('read'))
+        self.assertNotIn(rec, foreign.search([('has_receipt', '=', True)]))
+        with self.assertRaises(AccessError):
+            foreign.read(['receipt_binary'])
+        att = foreign.env['ir.attachment'].sudo().search([
+            ('res_id', '=', rec.id), ('res_model', '=', rec._name), ('res_field', '=', 'receipt_binary')])
+        self.assertFalse(att.ensure_one().sudo(False).has_access('read'))
+
+    def test_policy_and_currency(self):
+        self.config.sudo().pev_require_receipt = False
+        self.assertFalse(self.draft().receipt_required)
+        self.cat.receipt_required = True
+        self.assertTrue(self.draft().receipt_required)
+        with self.assertRaises(ValidationError):
+            self.other_currency_config.sudo().pev_enabled = True
+
+    def test_category_finance(self):
+        self.cat.with_user(self.accountant).write({'code': ' janitor '})
+        self.assertEqual(self.cat.code, 'JANITOR')
+        with self.assertRaises(AccessError):
+            self.cat.with_user(self.cashier).read(['account_id'])

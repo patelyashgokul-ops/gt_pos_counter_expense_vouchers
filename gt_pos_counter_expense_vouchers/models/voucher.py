@@ -108,6 +108,10 @@ class Voucher(models.Model):
     _cash = models.Constraint('UNIQUE(cash_statement_line_id)', 'Withdrawal already linked.')
     _posting = models.Constraint('UNIQUE(expense_move_id)', 'Posting already linked.')
 
+    @api.onchange('company_id')
+    def _onchange_currency(self):
+        self.currency_id = self.company_id.currency_id
+
     @api.depends('pos_config_id.pev_require_receipt', 'category_id.receipt_required')
     def _compute_receipt_required(self):
         for rec in self:
@@ -145,11 +149,16 @@ class Voucher(models.Model):
                     clearing_account_id=company.sudo().pev_clearing_id.id,
                     posting_journal_id=company.sudo().pev_journal_id.id)
 
+    def _draft_context(self):
+        # Do not pass RPC defaults through to sequences or to Binary's sudo attachments.
+        context = {k: v for k, v in self.env.context.items()
+                   if not k.startswith(('default_', 'mail_', 'tracking_', 'ir_sequence_'))}
+        return self.with_context(context, image_no_postprocess=True)
+
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
-        clean = {k: v for k, v in self.env.context.items() if not k.startswith(('default_', 'mail_', 'tracking_'))}
-        model = self.with_context(clean)
+        model = self._draft_context()
         prepared, snapshots = [], []
         for values in vals_list:
             vals = dict(values)
@@ -186,7 +195,7 @@ class Voucher(models.Model):
         self._check_untouched()
         if set(vals) - EDITABLE:
             raise AccessError(_("Voucher identity, workflow and financial fields are protected."))
-        for record in self:
+        for record in self._draft_context():
             changes = dict(vals)
             record._prepare_draft(changes)
             super(Voucher, record).write(changes)
@@ -197,7 +206,7 @@ class Voucher(models.Model):
 
     def action_cancel(self):
         self._check_untouched()
-        return super().write(dict(state='cancelled', cancelled_by=self.env.uid,
+        return super(Voucher, self._draft_context()).write(dict(state='cancelled', cancelled_by=self.env.uid,
                                   cancelled_at=fields.Datetime.now(), cancellation_reason=_("Draft withdrawn")))
 
     @api.ondelete(at_uninstall=False)
