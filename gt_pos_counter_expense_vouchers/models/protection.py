@@ -1,4 +1,4 @@
-from odoo import api, models, _
+from odoo import api, models
 from odoo.exceptions import UserError
 
 from .configuration import SEQ
@@ -10,7 +10,7 @@ def protect(moves):
     if moves and moves.env[SEQ].sudo().search_count([
             '|', '|', ('cash_move_id', 'in', moves.ids), ('return_move_id', 'in', moves.ids),
             ('expense_move_id', 'in', moves.ids)], limit=1):
-        raise UserError(_("This entry is protected by a counter expense voucher."))
+        raise UserError(moves.env._("This entry is protected by a counter expense voucher."))
 
 
 class StatementLine(models.Model):
