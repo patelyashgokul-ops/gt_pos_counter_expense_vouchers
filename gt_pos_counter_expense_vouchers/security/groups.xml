@@ -1,0 +1,11 @@
+<odoo>
+    <record id="group_cashier" model="res.groups">
+        <field name="name">Counter Expense Cashier</field>
+    </record>
+    <record id="group_manager" model="res.groups">
+        <field name="name">Counter Expense Manager</field>
+    </record>
+    <record id="group_accountant" model="res.groups">
+        <field name="name">Counter Expense Accountant</field>
+    </record>
+</odoo>

@@ -1,0 +1,9 @@
+id,name,model_id,group_id/id,operation,domain
+category_company,Category companies,gt.pos.expense.category,,crud,"[('company_id','in',company_ids)]"
+category_cashier,Cashier categories,gt.pos.expense.category,group_cashier,r,
+category_manager,Manager categories,gt.pos.expense.category,group_manager,r,
+category_accountant,Accounting categories,gt.pos.expense.category,group_accountant,crud,"[] if user.has_group('account.group_account_manager') else [('id','=',0)]"
+voucher_company,Voucher companies,gt.pos.expense.voucher,,crud,"[('company_id','in',company_ids)]"
+voucher_cashier,Own counter vouchers,gt.pos.expense.voucher,group_cashier,cru,"[('cashier_user_id','=',user.id),('pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
+voucher_manager,Assigned counters,gt.pos.expense.voucher,group_manager,cru,"[('pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
+voucher_accountant,Financial review,gt.pos.expense.voucher,group_accountant,r,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"

@@ -1,0 +1,18 @@
+{
+    'name': 'POS Counter Expense Vouchers',
+    'version': '20.0.1.0.0',
+    'category': 'Point of Sale',
+    'summary': 'Prepare numbered counter expenses with private receipt evidence',
+    'description': 'Record draft expenses by counter, session and cashier. Schedule a demo at patelyash.gokul@gmail.com.',
+    'author': 'Golok Technology',
+    'support': 'patelyash.gokul@gmail.com',
+    'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20POS%20Counter%20Expense%20Vouchers',
+    'license': 'OPL-1',
+    'price': 29.00,
+    'currency': 'USD',
+    'depends': ['point_of_sale', 'account', 'mail'],
+    'data': ['security/groups.xml', 'security/ir.access.csv', 'views/config.xml', 'views/expenses.xml'],
+    'post_init_hook': 'post_init_hook',
+    'application': False,
+    'installable': True,
+}
