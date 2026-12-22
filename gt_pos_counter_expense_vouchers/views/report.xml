@@ -20,11 +20,11 @@
                             <strong t-if="o.state == 'approved'"> — NOT POSTED</strong>
                         </div>
                         <table class="table table-sm">
-                            <tr><th>Company</th><td t-field="o.company_id.name"/></tr>
+                            <tr><th>Company</th><td><span t-field="o.company_id.name"/></td></tr>
                             <tr><th>Counter / Session</th><td><span t-field="o.pos_config_id"/> / <span t-field="o.pos_session_id"/></td></tr>
-                            <tr><th>Cashier</th><td t-field="o.cashier_user_id"/></tr>
-                            <tr><th>Category</th><td t-field="o.category_id"/></tr>
-                            <tr><th>Description</th><td t-field="o.description"/></tr>
+                            <tr><th>Cashier</th><td><span t-field="o.cashier_user_id"/></td></tr>
+                            <tr><th>Category</th><td><span t-field="o.category_id"/></td></tr>
+                            <tr><th>Description</th><td><span t-field="o.description"/></td></tr>
                             <tr><th>Paid to</th><td t-out="o.paid_to_name or '—'"/></tr>
                             <tr><th>Receipt</th><td><span t-if="o.has_receipt" t-field="o.receipt_filename"/><span t-else="">None attached</span></td></tr>
                             <tr t-if="o.approved_by"><th>Approved by</th><td><span t-field="o.approved_by"/> · <span t-field="o.approved_at"/></td></tr>
@@ -43,3 +43,4 @@
         </t>
     </template>
 </odoo>
+

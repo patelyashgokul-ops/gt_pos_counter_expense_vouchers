@@ -3,6 +3,7 @@ from uuid import uuid4
 from odoo import Command, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import format_amount
+from odoo.tools.binary import BinaryBytes
 
 from .configuration import FINANCE, SEQ, validate_account
 from .expense import ROLE
@@ -217,7 +218,7 @@ class Workflow(models.Model):
             if not changes['receipt_binary']:
                 raise ValidationError(_("Replace the receipt with a valid image."))
             if v.has_receipt:
-                history.update(evidence=v.receipt_binary, filename=v.receipt_filename,
+                history.update(evidence=BinaryBytes(v.receipt_binary.content), filename=v.receipt_filename,
                                uploader_id=v.uploader_id.id or v.cashier_user_id.id,
                                uploaded_at=v.uploaded_at or v.submitted_at)
             changes.update(uploader_id=v.env.uid, uploaded_at=fields.Datetime.now(),
@@ -418,3 +419,4 @@ class Decision(models.TransientModel):
         else:
             self.voucher_id.action_request_correction(self.reason)
         return {'type': 'ir.actions.client', 'tag': 'reload'}
+

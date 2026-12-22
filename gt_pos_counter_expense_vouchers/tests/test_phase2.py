@@ -128,6 +128,22 @@ class TestWithdrawal(ExpenseCommon, HttpCase):
         with self.assertRaises(AccessError):
             self.voucher().with_env(foreign_session.env).read(['receipt_binary'])
 
+    def test_evidence_http(self):
+        self.submit()
+        v = self.voucher()
+        v.with_user(self.manager).action_request_correction('Replace evidence')
+        v.with_user(self.cashier).write(dict(receipt_binary=self.jpg, receipt_filename='replacement.jpg'))
+        event = v.event_ids.filtered('evidence')
+        path = f'/web/content/{event._name}/{event.id}/evidence'
+        self.authenticate(self.cashier.login, self.cashier.login)
+        self.assertEqual(self.url_open(path).content, event.evidence.content)
+        self.authenticate(self.second.login, self.second.login)
+        self.assertIn(self.url_open(path).status_code, (403, 404))
+        report = f'/report/html/gt_pos_counter_expense_vouchers.voucher_print/{v.id}'
+        response = self.url_open(report)
+        self.assertNotIn(v.name.encode(), response.content)
+        self.assertGreaterEqual(response.status_code, 400)
+
     def test_tour(self):
         self.start_tour(f'/pos/ui/{self.config.id}', 'CounterExpenseValidation',
                         login=self.cashier.login, timeout=120)
