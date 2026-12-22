@@ -3,14 +3,14 @@ from uuid import uuid4
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
 from .common import ExpenseCommon
 
 
 @tagged('post_install', '-at_install')
-class TestWithdrawal(ExpenseCommon):
+class TestWithdrawal(ExpenseCommon, HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -102,6 +102,36 @@ class TestWithdrawal(ExpenseCommon):
         self.pos_session.sudo().state = 'closed'
         with self.assertRaises(UserError):
             self.submit()
+
+    def test_native_rights(self):
+        with patch.object(type(self.cashier), '_has_cash_move_permission', return_value=False):
+            self.assertFalse(self.register.pev_options())
+            with self.assertRaises(AccessError):
+                self.submit()
+        with patch.object(type(self.config), '_get_cash_payment_method', return_value=self.method.browse()):
+            with self.assertRaises(UserError):
+                self.submit()
+        with patch.object(type(self.company), '_validate_pev_accounts', side_effect=UserError('invalid mapping')):
+            with self.assertRaisesRegex(UserError, 'invalid mapping'):
+                self.submit()
+        self.assertFalse(self.voucher())
+
+    def test_company(self):
+        self.submit()
+        other = self.other['company']
+        self.cashier.sudo().write({'company_ids': [Command.link(other.id)]})
+        foreign_session = self.register.with_context(allowed_company_ids=[other.id])
+        with self.assertRaises(AccessError):
+            foreign_session.submit_counter_expense(self.payload)
+        with self.assertRaises(AccessError):
+            foreign_session.pev_status(self.payload['request_uuid'])
+        with self.assertRaises(AccessError):
+            self.voucher().with_env(foreign_session.env).read(['receipt_binary'])
+
+    def test_tour(self):
+        self.start_tour(f'/pos/ui/{self.config.id}', 'CounterExpenseValidation',
+                        login=self.cashier.login, timeout=120)
+        self.assertFalse(self.register.pev_history()['rows'])
 
     def test_rollback(self):
         def counts():

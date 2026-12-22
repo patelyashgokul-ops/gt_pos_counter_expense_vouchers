@@ -14,6 +14,7 @@
     'data': ['security/groups.xml', 'security/ir.access.csv', 'views/config.xml', 'views/expenses.xml'],
     'assets': {
         'point_of_sale._assets_pos': ['gt_pos_counter_expense_vouchers/static/src/*'],
+        'web.assets_tests': ['gt_pos_counter_expense_vouchers/static/tests/expense_tour.js'],
     },
     'post_init_hook': 'post_init_hook',
     'application': False,
