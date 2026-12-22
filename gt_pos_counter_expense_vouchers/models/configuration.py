@@ -4,6 +4,7 @@ from odoo.exceptions import AccessError, ValidationError
 ROLE = 'gt_pos_counter_expense_vouchers.group_accountant'
 FINANCE = 'account.group_account_manager'
 SEQ = 'gt.pos.expense.voucher'
+RECEIPT_WRITE = object()
 
 
 def check_mapping_rights(env):
@@ -28,7 +29,7 @@ class Company(models.Model):
 
     def _ensure_pev_sequence(self):
         for company in self:
-            sequences = self.env['ir.sequence'].sudo().with_company(company)
+            sequences = self.env['ir.sequence'].sudo().with_context({}, active_test=False).with_company(company)
             if not sequences.search_count([('company_id', '=', company.id), ('code', '=', SEQ)]):
                 sequences.create(dict(name='Counter Expense Vouchers', company_id=company.id,
                                       code=SEQ, prefix='PEV/%(year)s/', padding=5))
@@ -88,7 +89,8 @@ class PosConfig(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if any(v.get('pev_enabled') or v.get('pev_user_ids') for v in vals_list):
+        if any(v.get(key, self.env.context.get('default_' + key))
+               for v in vals_list for key in ('pev_enabled', 'pev_user_ids')):
             self._check_pev_admin()
         return super().create(vals_list)
 

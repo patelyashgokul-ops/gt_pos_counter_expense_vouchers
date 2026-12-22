@@ -168,6 +168,8 @@ class TestPhaseOne(ExpenseCommon, HttpCase):
         rec.action_cancel()
         with self.assertRaises(AccessError):
             att.with_user(self.cashier).unlink()
+        with self.assertRaises(AccessError):
+            att.with_context(pev_receipt_write=True).sudo().unlink()
 
     def test_30_cancel(self):
         rec = self.draft()

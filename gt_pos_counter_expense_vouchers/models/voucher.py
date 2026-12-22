@@ -10,7 +10,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools.binary import BinaryBytes, BinaryValue
 
-from .configuration import FINANCE, SEQ
+from .configuration import FINANCE, RECEIPT_WRITE, SEQ
 
 LIMIT = 5 * 1024 * 1024
 EDITABLE = {'amount', 'description', 'category_id', 'paid_to_name', 'expense_date', 'receipt_binary', 'receipt_filename'}
@@ -153,7 +153,7 @@ class Voucher(models.Model):
         # Do not pass RPC defaults through to sequences or to Binary's sudo attachments.
         context = {k: v for k, v in self.env.context.items()
                    if not k.startswith(('default_', 'mail_', 'tracking_', 'ir_sequence_'))}
-        return self.with_context(context, image_no_postprocess=True)
+        return self.with_context(context, image_no_postprocess=True, pev_receipt_write=RECEIPT_WRITE)
 
     @api.model_create_multi
     def create(self, vals_list):
