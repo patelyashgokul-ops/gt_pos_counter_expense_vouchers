@@ -1,0 +1,97 @@
+<templates xml:space="preserve">
+    <t t-inherit="point_of_sale.BurgerMenuDialog" t-inherit-mode="extension">
+        <xpath expr="//t[@onClick='() =&gt; this.pos.cashMove()']" position="after">
+            <t t-if="this.expense.options" t-call="point_of_sale.BurgerDialogMenuButton"
+               dataIcon="'receipt_long'" onClick="() => this.openExpense()" btnLabel.translate="Counter Expense"/>
+        </xpath>
+    </t>
+    <t t-name="gt_pos_counter_expense_vouchers.Dialog">
+        <Dialog title.translate="Counter Expense Voucher" size="'lg'">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                <div>
+                    <strong t-esc="this.pos.config.name"/> · <span t-esc="this.props.options.session"/>
+                    <div class="text-muted">Signed in as <span t-esc="this.props.options.cashier"/> · <span t-esc="this.props.options.currency"/></div>
+                </div>
+                <button t-if="!this.state.history" class="btn btn-secondary btn-lg" t-on-click="this.history" t-att-disabled="this.state.busy">Session history</button>
+                <button t-else="" class="btn btn-secondary btn-lg" t-on-click="() => this.state.history = false">Back</button>
+            </div>
+            <div t-if="this.state.history">
+                <div t-foreach="this.state.history.rows" t-as="row" t-key="row.reference" class="border-top py-2">
+                    <strong t-esc="row.reference"/> · <span t-esc="row.category"/>
+                    <b class="float-end" t-esc="this.pos.formatCurrency(row.amount)"/>
+                    <div><span t-esc="row.submitted"/> UTC · <span t-esc="row.status"/> ·
+                        <span t-if="row.receipt">Receipt attached</span><span t-else="">No receipt</span>
+                    </div>
+                </div>
+                <div class="border-top pt-3 fs-4">
+                    <span t-if="this.state.history.own">My session total</span><span t-else="">Session total</span>
+                    <strong class="float-end" t-esc="this.pos.formatCurrency(this.state.history.total)"/>
+                </div>
+            </div>
+            <div t-elif="this.state.result" class="alert alert-success">
+                <h4>Expense Recorded Successfully</h4>
+                <strong t-esc="this.state.result.reference"/> · <span t-esc="this.state.result.category"/>
+                <div class="fs-3" t-esc="this.pos.formatCurrency(this.state.result.amount)"/>
+                <span t-esc="this.state.result.status"/>
+            </div>
+            <div t-elif="this.state.pending">
+                <strong>Verify this withdrawal before making another payment.</strong>
+                <div class="text-break" t-esc="this.state.pending"/>
+            </div>
+            <fieldset t-else="" t-att-disabled="this.state.busy" class="row g-3">
+                <label class="col-md-7">Category *
+                    <select class="form-select form-select-lg" t-model.proxy="this.state.category">
+                        <option value="">Select category</option>
+                        <option t-foreach="this.props.options.categories" t-as="cat" t-key="cat.id" t-att-value="cat.id">
+                            <t t-esc="cat.code"/> · <t t-esc="cat.name"/>
+                        </option>
+                    </select>
+                </label>
+                <label class="col-md-5">Amount *
+                    <input class="form-control form-control-lg fw-bold" inputmode="decimal" t-model.proxy="this.state.amount"/>
+                </label>
+                <label class="col-12">Expense description *
+                    <textarea class="form-control form-control-lg" rows="2" t-model.proxy="this.state.description"/>
+                </label>
+                <label class="col-12">Paid To
+                    <input class="form-control form-control-lg" t-model.proxy="this.state.recipient"/>
+                </label>
+                <div class="col-12">
+                    Receipt <strong t-if="this.category?.required">* Required</strong>
+                    <span class="text-muted"> · JPEG or PNG up to 5 MB</span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+                        <label class="btn btn-secondary btn-lg">
+                            <span t-if="this.state.image">Replace Image</span><span t-else="">Choose Image</span>
+                            <input type="file" class="visually-hidden" accept="image/jpeg,image/png" t-on-change="this.choose"/>
+                        </label>
+                        <t t-if="this.state.image">
+                            <img t-att-src="this.state.image" alt="Receipt preview" width="92" height="80" class="object-fit-contain"/>
+                            <span class="text-break" t-esc="this.state.filename"/>
+                            <button class="btn btn-outline-danger" t-on-click="this.remove">Remove Image</button>
+                        </t>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="bg-light rounded p-3">
+                        <strong class="fs-3 d-block" t-esc="this.pos.formatCurrency(this.amount)"/>
+                        This expense will record a cash withdrawal from the current POS session.
+                    </div>
+                </div>
+            </fieldset>
+            <div class="alert alert-danger mt-2" role="alert" t-if="this.state.error" t-esc="this.state.error"/>
+            <t t-set-slot="footer">
+                <span t-if="this.state.busy" role="status">Processing…</span>
+                <t t-elif="!this.state.history and !this.state.result">
+                    <t t-if="this.state.pending">
+                        <button class="btn btn-primary btn-lg" t-on-click="this.checkStatus">Check status</button>
+                        <button t-if="this.payload" class="btn btn-secondary btn-lg" t-on-click="this.confirm">Retry same request</button>
+                    </t>
+                    <button t-else="" class="btn btn-primary btn-lg" t-on-click="this.confirm">Confirm Cash Payment</button>
+                </t>
+                <button class="btn btn-secondary btn-lg" t-att-disabled="this.state.busy" t-on-click="this.props.close">
+                    <span t-if="this.state.pending or this.state.result or this.state.history">Close</span><span t-else="">Cancel</span>
+                </button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

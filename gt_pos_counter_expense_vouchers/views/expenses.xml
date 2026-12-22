@@ -52,11 +52,11 @@
             <form duplicate="0">
                 <header>
                     <button name="action_cancel" type="object" string="Cancel Draft" invisible="not id or state != 'draft'" confirm="Cancel this draft permanently?" groups="gt_pos_counter_expense_vouchers.group_cashier,gt_pos_counter_expense_vouchers.group_manager"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,cancelled"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,pending_review,cancelled"/>
                 </header>
                 <sheet>
                     <h1><field name="name" placeholder="New voucher"/></h1>
-                    <p class="text-muted">Drafts record evidence only. No cash has been withdrawn by this voucher.</p>
+                    <p invisible="state != 'draft'" class="text-muted">Drafts record evidence only. No cash has been withdrawn by this voucher.</p>
                     <field name="currency_id" invisible="1"/>
                     <field name="request_uuid" invisible="1" force_save="1"/>
                     <group>
@@ -64,7 +64,7 @@
                             <field name="company_id" readonly="id"/>
                             <field name="pos_config_id" readonly="id" domain="[('company_id','=',company_id),('pev_enabled','=',True),('pev_user_ids','in',[uid])]" options="{'no_create': True}"/>
                             <field name="pos_session_id" readonly="id" domain="[('config_id','=',pos_config_id),('state','=','opened')]" options="{'no_create': True}"/>
-                            <field name="cashier_user_id"/>
+                            <field name="cashier_user_id"/><field name="submitted_at" invisible="not submitted_at"/>
                         </group>
                         <group string="Expense">
                             <field name="expense_date" readonly="state != 'draft'"/>
@@ -88,7 +88,7 @@
                         </page>
                         <page string="Accounting" groups="account.group_account_manager" invisible="not id">
                             <group><group><field name="expense_account_id"/><field name="clearing_account_id"/></group>
-                                <group><field name="posting_journal_id"/><field name="cash_journal_id"/>
+                                <group><field name="posting_journal_id"/><field name="cash_journal_id"/><field name="cash_method_id"/>
                                     <field name="cash_statement_line_id" invisible="not cash_statement_line_id"/>
                                     <field name="cash_move_id" invisible="not cash_move_id"/>
                                     <field name="expense_move_id" invisible="not expense_move_id"/>
@@ -115,7 +115,10 @@
                 <field name="name"/><field name="category_id"/><field name="pos_config_id"/><field name="cashier_user_id"/>
                 <filter name="mine" string="My Vouchers" domain="[('cashier_user_id','=',uid)]"/>
                 <separator/>
-                <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+                <filter name="pending" string="Pending Review" domain="[('state','=','pending_review')]"/>
+                <filter name="current" string="Current Session" domain="[('pos_session_id.state','=','opened')]"/>
+                <filter name="withdrawn" string="Recorded Cash-Out" domain="[('submitted_at','!=',False)]"/>
+                <filter name="draft"  string="Draft" domain="[('state','=','draft')]"/>
                 <filter name="cancelled" string="Cancelled" domain="[('state','=','cancelled')]"/>
                 <separator/>
                 <filter name="today" string="Today" domain="[('expense_date','=',context_today().strftime('%Y-%m-%d'))]"/>
@@ -153,4 +156,25 @@
     <menuitem id="counter_menu" name="Counter Expenses" parent="point_of_sale.menu_point_root" sequence="25"/>
     <menuitem id="voucher_menu" parent="counter_menu" action="voucher_action" sequence="1"/>
     <menuitem id="category_menu" parent="counter_menu" action="category_action" sequence="2"/>
+    <record id="pending_action" model="ir.actions.act_window">
+        <field name="name">Pending Review</field>
+        <field name="res_model">gt.pos.expense.voucher</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state','=','pending_review')]</field>
+        <field name="context">{'create': False}</field>
+    </record>
+    <menuitem id="pending_menu" name="Pending Review" parent="counter_menu" action="pending_action" sequence="3"/>
+    <record id="session_form" model="ir.ui.view">
+        <field name="name">pos.session.expense.vouchers</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button class="oe_stat_button" type="object" name="action_pev" icon="fa-money"
+                        groups="gt_pos_counter_expense_vouchers.group_cashier,gt_pos_counter_expense_vouchers.group_manager,gt_pos_counter_expense_vouchers.group_accountant">
+                    <field name="pev_count" widget="statinfo" string="Expense Vouchers"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
 </odoo>

@@ -212,3 +212,8 @@ class Voucher(models.Model):
     @api.ondelete(at_uninstall=False)
     def _preserve_history(self):
         raise AccessError(_("Cancel a draft to retain its history."))
+
+    def _record_payment(self, method, line, digest):
+        super().write(dict(cash_method_id=method.id, cash_statement_line_id=line.id,
+                                       cash_move_id=line.move_id.id, request_digest=digest,
+                                       submitted_at=fields.Datetime.now(), state='pending_review'))
