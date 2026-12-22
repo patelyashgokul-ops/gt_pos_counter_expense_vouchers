@@ -4,6 +4,7 @@ from uuid import uuid4
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
 from .common import ExpenseCommon
 
@@ -88,7 +89,7 @@ class TestWithdrawal(ExpenseCommon):
 
     def test_access(self):
         with self.assertRaises(AccessError):
-            self.register.with_user(self.outside_user()).submit_counter_expense(self.payload)
+            self.register.with_user(self.outsider).submit_counter_expense(self.payload)
         self.config.sudo().pev_user_ids = [Command.unlink(self.cashier.id)]
         with self.assertRaises(AccessError):
             self.submit()
@@ -102,23 +103,21 @@ class TestWithdrawal(ExpenseCommon):
         with self.assertRaises(UserError):
             self.submit()
 
-    def outside_user(self):
-        return self.outsider
-
     def test_rollback(self):
         def counts():
             return [self.env[m].sudo().search_count([]) for m in
                     ('ir.attachment', 'account.bank.statement.line', 'account.move', self.model._name)]
         for model, method in [(self.method, '_create_payment_line'), (self.model, '_record_payment')]:
             before = counts()
-            with patch.object(type(model), method, side_effect=UserError('injected')), self.assertRaises(UserError):
+            with patch.object(type(model), method, side_effect=UserError('injected')), self.assertRaisesRegex(UserError, 'injected'):
                 self.submit()
             self.assertEqual(before, counts())
 
     def order(self, price, refund=False):
         product = self.env['product.product'].create(dict(name='Paper', list_price=price, taxes_id=[Command.clear()]))
         payment = dict(payment_method_id=self.method.id)
-        return self.create_backend_pos_order(dict(pos_config=self.config, payment_data=[payment],
+        self.pos_config_usd = self.config
+        return CommonPosTest.create_backend_pos_order(self, dict(pos_config=self.config, payment_data=[payment],
             line_data=[dict(product_id=product.id, qty=1)], refund_data=[payment] if refund else []))
 
     def test_refund(self):
@@ -128,7 +127,7 @@ class TestWithdrawal(ExpenseCommon):
 
     def test_close(self):
         s = self.pos_session
-        s.bank_statement_id.sudo().balance_start = 1000
+        s._handle_cash_statement_entries({self.method.id: 1000})
         self.order(300)
         for kind, amount in [('in', 100), ('out', 50)]:
             s.try_cash_in_out(kind, amount, 'Float', self.env.user.partner_id.id)

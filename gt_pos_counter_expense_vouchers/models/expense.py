@@ -49,7 +49,9 @@ class Expense(models.Model):
         journal = self.cash_journal_id
         if self.receipt_required and not self.has_receipt:
             raise ValidationError(_("Attach the required receipt."))
-        if not session.bank_statement_id or session.bank_statement_id.journal_id != journal:
+        # Empty statements compute their journal from the first movement.
+        statement = session.bank_statement_id
+        if not statement or (statement.journal_id and statement.journal_id != journal):
             raise ValidationError(_("Check the cash statement for this register."))
         debit = method._create_payment_line(session, -self.amount, self.clearing_account_id,
                                             f'{session.name}-out-{self.name}', self.cashier_user_id.partner_id)
@@ -57,7 +59,7 @@ class Expense(models.Model):
         line = move.statement_line_id
         credit = move.line_ids - debit
         if not (len(debit) == len(credit) == len(line) == 1 and move.state == 'posted'
-                and line.move_id == move and line.statement_id == session.bank_statement_id
+                and line.move_id == move and line.statement_id == statement and statement.journal_id == journal
                 and line.pos_session_id == session and line.amount == -self.amount
                 and move.company_id == self.company_id and move.journal_id == journal
                 and move.currency_id == self.currency_id and move.date == self.expense_date
