@@ -16,7 +16,7 @@ LIMIT = 5 * 1024 * 1024
 EDITABLE = {'amount', 'description', 'category_id', 'paid_to_name', 'expense_date', 'receipt_binary', 'receipt_filename'}
 CONTEXT = {'company_id', 'pos_config_id', 'pos_session_id', 'request_uuid'}
 STATES = [('draft', 'Draft'), ('pending_review', 'Pending Review'), ('needs_correction', 'Needs Correction'),
-          ('approved', 'Approved'), ('posted', 'Posted'), ('cancelled', 'Cancelled')]
+          ('approved', 'Approved'), ('posted', 'Posted'), ('cash_returned', 'Cash Returned'), ('cancelled', 'Cancelled')]
 
 
 def prepare_receipt(env, vals):
@@ -187,6 +187,8 @@ class Voucher(models.Model):
 
     def _check_untouched(self):
         self.check_access('write')
+        self.lock_for_update()
+        self.invalidate_recordset(['state'])
         for rec in self.sudo():
             if rec.state != 'draft' or rec.cash_statement_line_id or rec.cash_move_id or rec.expense_move_id:
                 raise ValidationError(_("Only financially untouched drafts are editable."))

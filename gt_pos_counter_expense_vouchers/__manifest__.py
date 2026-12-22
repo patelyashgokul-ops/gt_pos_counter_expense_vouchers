@@ -1,6 +1,6 @@
 {
     'name': 'POS Counter Expense Vouchers',
-    'version': '20.0.2.0.0',
+    'version': '20.0.3.0.0',
     'category': 'Point of Sale',
     'summary': 'Record POS cash withdrawals for numbered counter expenses with private receipt evidence',
     'description': 'Record counter expenses by counter, session and cashier. Schedule a demo at patelyash.gokul@gmail.com.',
@@ -11,7 +11,7 @@
     'price': 29.00,
     'currency': 'USD',
     'depends': ['point_of_sale', 'account', 'mail'],
-    'data': ['security/groups.xml', 'security/ir.access.csv', 'views/config.xml', 'views/expenses.xml'],
+    'data': ['security/groups.xml', 'security/ir.access.csv', 'views/config.xml', 'views/expenses.xml', 'views/report.xml'],
     'assets': {
         'point_of_sale._assets_pos': ['gt_pos_counter_expense_vouchers/static/src/*'],
         'web.assets_tests': ['gt_pos_counter_expense_vouchers/static/tests/expense_tour.js'],

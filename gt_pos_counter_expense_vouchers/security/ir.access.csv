@@ -7,3 +7,9 @@ voucher_company,Voucher companies,gt.pos.expense.voucher,,crud,"[('company_id','
 voucher_cashier,Own counter vouchers,gt.pos.expense.voucher,group_cashier,cru,"[('cashier_user_id','=',user.id),('pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
 voucher_manager,Assigned counters,gt.pos.expense.voucher,group_manager,cru,"[('pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
 voucher_accountant,Financial review,gt.pos.expense.voucher,group_accountant,r,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
+event_company,Event companies,gt.pos.expense.event,,crud,"[('voucher_id.company_id','in',company_ids)]"
+event_cashier,Own history,gt.pos.expense.event,group_cashier,r,"[('voucher_id.cashier_user_id','=',user.id),('voucher_id.pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
+event_manager,Assigned history,gt.pos.expense.event,group_manager,r,"[('voucher_id.pos_config_id.pev_user_ids','in',[user.id])] if user.has_group('point_of_sale.group_pos_user') else [('id','=',0)]"
+event_accountant,Company history,gt.pos.expense.event,group_accountant,r,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
+decision_manager,Manager decision,gt.pos.expense.decision,group_manager,crud,
+decision_accountant,Accounting decision,gt.pos.expense.decision,group_accountant,crud,

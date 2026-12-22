@@ -1,1 +1,1 @@
-from . import configuration, voucher, attachment, expense, protection
+from . import configuration, voucher, attachment, expense, protection, workflow

@@ -34,25 +34,62 @@
         <field name="name">gt.pos.expense.voucher.list</field>
         <field name="model">gt.pos.expense.voucher</field>
         <field name="arch" type="xml">
-            <list duplicate="0" decoration-muted="state == 'cancelled'">
+            <list default_order="submitted_at asc,id asc" duplicate="0" decoration-muted="state == 'cancelled'">
                 <field name="name"/><field name="expense_date"/><field name="pos_config_id"/>
                 <field name="pos_session_id"/><field name="cashier_user_id"/><field name="category_id"/>
                 <field name="currency_id" column_invisible="True"/>
-                <field name="amount" widget="monetary" sum="Total"/>
-                <field name="has_receipt"/><field name="paid_to_name" optional="hide"/>
+                <field name="amount" widget="monetary" />
+                <field name="has_receipt"/><field name="paid_to_name" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company"/>
-                <field name="state" widget="badge" decoration-info="state == 'draft'"/>
+                <field name="submitted_at"/>
+                <field name="state" widget="badge"  decoration-info="state == 'draft'"/>
             </list>
         </field>
     </record>
-    <record id="voucher_form" model="ir.ui.view">
+    <record id="decision_form" model="ir.ui.view">
+        <field name="name">gt.pos.expense.decision.form</field>
+        <field name="model">gt.pos.expense.decision</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="voucher_id" readonly="1" force_save="1"/>
+                    <field name="returning" invisible="1" force_save="1"/>
+                    <field name="config_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="amount"/>
+                    <field name="reason"/>
+                    <field name="session_id" invisible="not returning" required="returning" options="{'no_create': True}"
+                           domain="[('config_id','=',config_id),('state','=','opened')]"/>
+                    <field name="confirmed" invisible="not returning" string="Confirm only if the full amount has actually been returned to the cash drawer."/>
+                </group>
+                <footer><button string="Confirm" name="action_confirm" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="decision_action" model="ir.actions.act_window">
+        <field name="name">Expense Decision</field><field name="res_model">gt.pos.expense.decision</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="voucher_form"  model="ir.ui.view">
         <field name="name">gt.pos.expense.voucher.form</field>
         <field name="model">gt.pos.expense.voucher</field>
         <field name="arch" type="xml">
             <form duplicate="0">
                 <header>
+                    <field name="can_manage" invisible="1"/><field name="can_post" invisible="1"/>
+                    <field name="can_return" invisible="1"/><field name="can_correct" invisible="1"/>
+                    <button name="action_approve" type="object" string="Approve Expense" class="btn-primary" invisible="not can_manage or state != 'pending_review'"/>
+                    <button name="%(decision_action)d" type="action" string="Return for Correction" context="{'default_voucher_id':id,'default_returning':False}"
+                            invisible="not ((can_manage and state == 'pending_review') or ((can_manage or can_post) and state == 'approved'))"/>
+                    <button name="action_resubmit" type="object" class="btn-primary" string="Resubmit for Review" invisible="not can_correct or state != 'needs_correction'"/>
+                    <button name="action_post_expense" type="object" class="btn-primary" string="Post Expense" invisible="not can_post or state != 'approved'" confirm="Post today and reconcile the original clearing entry?"/>
+                    <button name="%(decision_action)d" type="action" string="Record Full Cash Return" context="{'default_voucher_id':id,'default_returning':True}"
+                            invisible="not can_return or state not in ['pending_review','needs_correction','approved']"/>
+                    <button name="action_reconcile_return" type="object" string="Reconcile Returned Cash" invisible="not can_post or state != 'cash_returned' or reconciled_at"/>
+                    <button name="action_print" type="object" string="Print Voucher" invisible="not id"/>
                     <button name="action_cancel" type="object" string="Cancel Draft" invisible="not id or state != 'draft'" confirm="Cancel this draft permanently?" groups="gt_pos_counter_expense_vouchers.group_cashier,gt_pos_counter_expense_vouchers.group_manager"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,pending_review,cancelled"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,pending_review,needs_correction,approved,posted"/>
                 </header>
                 <sheet>
                     <h1><field name="name" placeholder="New voucher"/></h1>
@@ -68,26 +105,36 @@
                         </group>
                         <group string="Expense">
                             <field name="expense_date" readonly="state != 'draft'"/>
-                            <field name="category_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="category_id" readonly="state != 'draft' and (state != 'needs_correction' or not can_correct)" options="{'no_create': True}"/>
                             <field name="amount" widget="monetary" readonly="state != 'draft'"/>
-                            <field name="paid_to_name" readonly="state != 'draft'"/>
+                            <field name="paid_to_name" readonly="state != 'draft' and (state != 'needs_correction' or not can_correct)"/>
                         </group>
                     </group>
-                    <field name="description" placeholder="What was purchased and why?" readonly="state != 'draft'"/>
+                    <field name="description" placeholder="What was purchased and why?" readonly="state != 'draft' and (state != 'needs_correction' or not can_correct)"/>
+                    <field name="correction_reason" invisible="state != 'needs_correction'"/>
+                    <field name="readiness" invisible="not can_post or state != 'approved'"/>
+                    <p invisible="state != 'cash_returned' or reconciled_at" role="status" class="alert alert-warning">Returned cash awaiting reconciliation</p>
                     <notebook>
                         <page string="Receipt Evidence">
                             <group>
                                 <group>
                                     <field name="receipt_required"/>
-                                    <field name="receipt_binary" widget="binary" readonly="state != 'draft'"/>
+                                    <field name="receipt_binary" widget="binary" filename="receipt_filename" readonly="state != 'draft' and (state != 'needs_correction' or not can_correct)"/>
                                     <field name="receipt_filename" invisible="not receipt_binary"/>
                                     <p colspan="2">JPEG or PNG up to 5 MB. Required evidence may be added while in draft.</p>
                                 </group>
                                 <field name="receipt_binary" widget="image" readonly="1" nolabel="1" invisible="not receipt_binary" options="{'size': [320, 320]}"/>
                             </group>
                         </page>
-                        <page string="Accounting" groups="account.group_account_manager" invisible="not id">
-                            <group><group><field name="expense_account_id"/><field name="clearing_account_id"/></group>
+                        <page string="Review" invisible="not submitted_at">
+                            <group><group><field name="original_category_id"/><field name="revision"/><field name="receipt_revision"/><field name="uploader_id"/><field name="uploaded_at"/><field name="resubmitted_by"/><field name="resubmitted_at"/></group>
+                            <group><field name="approved_by"/><field name="approved_at"/><field name="approved_category_id"/><field name="approved_amount"/><field name="approved_revision"/><field name="approved_receipt"/></group></group>
+                        </page>
+                        <page string="Cash Return" invisible="state != 'cash_returned'">
+                            <group><field name="returned_by"/><field name="returned_at"/><field name="returned_amount"/><field name="return_session_id"/><field name="return_reason"/><field name="return_uuid"/></group>
+                        </page>
+                        <page string="Accounting"  groups="account.group_account_manager" invisible="not id">
+                            <group><group><field name="expense_account_id"/><field name="approved_account_id"/><field name="posted_by"/><field name="posted_at"/><field name="posting_date"/><field name="return_move_id"/><field name="return_line_id"/><field name="return_journal_id"/><field name="clearing_account_id"/></group>
                                 <group><field name="posting_journal_id"/><field name="cash_journal_id"/><field name="cash_method_id"/>
                                     <field name="cash_statement_line_id" invisible="not cash_statement_line_id"/>
                                     <field name="cash_move_id" invisible="not cash_move_id"/>
@@ -96,6 +143,14 @@
                             </group>
                         </page>
                         <page string="History" invisible="not id">
+                            <group><field name="reconciled_at"/></group>
+                            <field name="event_ids">
+                                <list create="0" delete="0">
+                                    <field name="create_date"/><field name="actor_id"/><field name="previous"/><field name="result"/><field name="details"/><field name="revision"/><field name="filename"/>
+                                    <field name="evidence" filename="filename" widget="binary"/>
+                                    <field name="uploader_id" optional="hide"/><field name="uploaded_at" optional="hide"/>
+                                </list>
+                            </field>
                             <group>
                                 <group><field name="create_uid"/><field name="create_date"/><field name="write_uid"/><field name="write_date"/></group>
                                 <group invisible="state != 'cancelled'"><field name="cancelled_by"/><field name="cancelled_at"/><field name="cancellation_reason"/></group>
@@ -115,7 +170,17 @@
                 <field name="name"/><field name="category_id"/><field name="pos_config_id"/><field name="cashier_user_id"/>
                 <filter name="mine" string="My Vouchers" domain="[('cashier_user_id','=',uid)]"/>
                 <separator/>
-                <filter name="pending" string="Pending Review" domain="[('state','=','pending_review')]"/>
+                <filter name="correction" string="Needs Correction" domain="[('state','=','needs_correction')]"/>
+                <filter name="posted" string="Posted" domain="[('state','=','posted')]"/>
+                <filter name="returned" string="Cash Returned" domain="[('state','=','cash_returned')]"/>
+                <filter name="outstanding" string="Returned Cash Awaiting Reconciliation" domain="[('state','=','cash_returned'),('reconciled_at','=',False)]"/>
+                <filter name="waiting" string="Waiting for Native Accounting" groups="account.group_account_manager" domain="[('state','=','approved'), '|', ('cash_move_id','=',False), ('cash_move_id.state','!=','posted')]"/>
+                <separator/>
+                <filter name="assigned" string="My Authorized Counters" domain="[('pos_config_id.pev_user_ids','in',[uid])]"/>
+                <filter name="week" string="This Week" domain="[('expense_date','&gt;=',context_today()+relativedelta(weekday=0,weeks=-1,days=1)),('expense_date','&lt;',context_today()+relativedelta(weekday=0,days=1))]"/>
+                <filter name="optional" string="Missing Optional Receipt" domain="[('has_receipt','=',False),('category_id.receipt_required','=',False),('pos_config_id.pev_require_receipt','=',False)]"/>
+                <separator/>
+                <filter name="pending"  string="Pending Review" domain="[('state','=','pending_review')]"/>
                 <filter name="current" string="Current Session" domain="[('pos_session_id.state','=','opened')]"/>
                 <filter name="withdrawn" string="Recorded Cash-Out" domain="[('submitted_at','!=',False)]"/>
                 <filter name="draft"  string="Draft" domain="[('state','=','draft')]"/>
@@ -160,11 +225,29 @@
         <field name="name">Pending Review</field>
         <field name="res_model">gt.pos.expense.voucher</field>
         <field name="view_mode">list,form</field>
-        <field name="domain">[('state','=','pending_review')]</field>
+        <field name="domain">[('state','=','pending_review'),('pos_config_id.pev_user_ids','in',[uid])]</field>
         <field name="context">{'create': False}</field>
     </record>
-    <menuitem id="pending_menu" name="Pending Review" parent="counter_menu" action="pending_action" sequence="3"/>
-    <record id="session_form" model="ir.ui.view">
+    <menuitem groups="gt_pos_counter_expense_vouchers.group_manager" id="pending_menu" name="Pending Review" parent="counter_menu" action="pending_action" sequence="3"/>
+    <record id="posting_list" model="ir.ui.view">
+        <field name="name">gt.pos.expense.voucher.posting.list</field>
+        <field name="model">gt.pos.expense.voucher</field><field name="priority">30</field>
+        <field name="arch" type="xml">
+            <list create="0" default_order="approved_at asc">
+                <field name="name"/><field name="expense_date"/><field name="company_id"/><field name="pos_config_id"/><field name="approved_category_id"/><field name="currency_id"/><field name="approved_amount"/>
+                <field name="approved_account_id" groups="account.group_account_manager"/>
+                <field name="clearing_account_id" groups="account.group_account_manager"/>
+                <field name="readiness"/><field name="approved_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="posting_action" model="ir.actions.act_window">
+        <field name="name">Ready to Post</field><field name="res_model">gt.pos.expense.voucher</field>
+        <field name="view_mode">list,form</field><field name="view_id" ref="posting_list"/>
+        <field name="domain">[('state','=','approved')]</field><field name="context">{'create':False}</field>
+    </record>
+    <menuitem id="posting_menu" parent="counter_menu" action="posting_action" sequence="4" groups="gt_pos_counter_expense_vouchers.group_accountant"/>
+    <record id="session_form"  model="ir.ui.view">
         <field name="name">pos.session.expense.vouchers</field>
         <field name="model">pos.session</field>
         <field name="inherit_id" ref="point_of_sale.view_pos_session_form"/>
