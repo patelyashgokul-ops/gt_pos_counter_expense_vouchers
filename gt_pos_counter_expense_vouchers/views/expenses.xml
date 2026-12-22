@@ -1,0 +1,156 @@
+<odoo>
+    <record id="category_list" model="ir.ui.view">
+        <field name="name">gt.pos.expense.category.list</field>
+        <field name="model">gt.pos.expense.category</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/><field name="name"/>
+                <field name="receipt_required"/><field name="account_id" groups="account.group_account_manager"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="category_form" model="ir.ui.view">
+        <field name="name">gt.pos.expense.category.form</field>
+        <field name="model">gt.pos.expense.category</field>
+        <field name="arch" type="xml">
+            <form><sheet>
+                <widget name="web_ribbon" title="Archived" invisible="active"/>
+                <field name="active" invisible="1"/>
+                <h1><field name="name" placeholder="Category name"/></h1>
+                <group>
+                    <group><field name="code"/><field name="company_id" readonly="id"/></group>
+                    <group>
+                        <field name="account_id" groups="account.group_account_manager" domain="[('account_type','=','expense')]" options="{'no_create': True}"/>
+                        <field name="receipt_required"/>
+                    </group>
+                </group>
+                <field name="note" placeholder="When should cashiers use this category?"/>
+            </sheet></form>
+        </field>
+    </record>
+    <record id="voucher_list" model="ir.ui.view">
+        <field name="name">gt.pos.expense.voucher.list</field>
+        <field name="model">gt.pos.expense.voucher</field>
+        <field name="arch" type="xml">
+            <list duplicate="0" decoration-muted="state == 'cancelled'">
+                <field name="name"/><field name="expense_date"/><field name="pos_config_id"/>
+                <field name="pos_session_id"/><field name="cashier_user_id"/><field name="category_id"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount" widget="monetary" sum="Total"/>
+                <field name="has_receipt"/><field name="paid_to_name" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"/>
+            </list>
+        </field>
+    </record>
+    <record id="voucher_form" model="ir.ui.view">
+        <field name="name">gt.pos.expense.voucher.form</field>
+        <field name="model">gt.pos.expense.voucher</field>
+        <field name="arch" type="xml">
+            <form duplicate="0">
+                <header>
+                    <button name="action_cancel" type="object" string="Cancel Draft" invisible="not id or state != 'draft'" confirm="Cancel this draft permanently?" groups="gt_pos_counter_expense_vouchers.group_cashier,gt_pos_counter_expense_vouchers.group_manager"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,cancelled"/>
+                </header>
+                <sheet>
+                    <h1><field name="name" placeholder="New voucher"/></h1>
+                    <p class="text-muted">Drafts record evidence only. No cash has been withdrawn by this voucher.</p>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="request_uuid" invisible="1" force_save="1"/>
+                    <group>
+                        <group string="Counter">
+                            <field name="company_id" readonly="id"/>
+                            <field name="pos_config_id" readonly="id" domain="[('company_id','=',company_id),('pev_enabled','=',True),('pev_user_ids','in',[uid])]" options="{'no_create': True}"/>
+                            <field name="pos_session_id" readonly="id" domain="[('config_id','=',pos_config_id),('state','=','opened')]" options="{'no_create': True}"/>
+                            <field name="cashier_user_id"/>
+                        </group>
+                        <group string="Expense">
+                            <field name="expense_date" readonly="state != 'draft'"/>
+                            <field name="category_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="amount" widget="monetary" readonly="state != 'draft'"/>
+                            <field name="paid_to_name" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <field name="description" placeholder="What was purchased and why?" readonly="state != 'draft'"/>
+                    <notebook>
+                        <page string="Receipt Evidence">
+                            <group>
+                                <group>
+                                    <field name="receipt_required"/>
+                                    <field name="receipt_binary" widget="binary" readonly="state != 'draft'"/>
+                                    <field name="receipt_filename" invisible="not receipt_binary"/>
+                                    <p colspan="2">JPEG or PNG up to 5 MB. Required evidence may be added while in draft.</p>
+                                </group>
+                                <field name="receipt_binary" widget="image" readonly="1" nolabel="1" invisible="not receipt_binary" options="{'size': [320, 320]}"/>
+                            </group>
+                        </page>
+                        <page string="Accounting" groups="account.group_account_manager" invisible="not id">
+                            <group><group><field name="expense_account_id"/><field name="clearing_account_id"/></group>
+                                <group><field name="posting_journal_id"/><field name="cash_journal_id"/>
+                                    <field name="cash_statement_line_id" invisible="not cash_statement_line_id"/>
+                                    <field name="cash_move_id" invisible="not cash_move_id"/>
+                                    <field name="expense_move_id" invisible="not expense_move_id"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="History" invisible="not id">
+                            <group>
+                                <group><field name="create_uid"/><field name="create_date"/><field name="write_uid"/><field name="write_date"/></group>
+                                <group invisible="state != 'cancelled'"><field name="cancelled_by"/><field name="cancelled_at"/><field name="cancellation_reason"/></group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="voucher_search" model="ir.ui.view">
+        <field name="name">gt.pos.expense.voucher.search</field>
+        <field name="model">gt.pos.expense.voucher</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="category_id"/><field name="pos_config_id"/><field name="cashier_user_id"/>
+                <filter name="mine" string="My Vouchers" domain="[('cashier_user_id','=',uid)]"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state','=','cancelled')]"/>
+                <separator/>
+                <filter name="today" string="Today" domain="[('expense_date','=',context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="month" string="This Month" domain="[('expense_date','&gt;=',context_today().strftime('%Y-%m-01')),('expense_date','&lt;',(context_today()+relativedelta(months=1)).strftime('%Y-%m-01'))]"/>
+                <separator/>
+                <filter name="missing" string="Missing Receipt" domain="[('has_receipt','=',False)]"/>
+                <group>
+                    <filter name="by_pos_config_id" string="POS" context="{'group_by':'pos_config_id'}"/>
+                    <filter name="by_pos_session_id" string="Session" context="{'group_by':'pos_session_id'}"/>
+                    <filter name="by_cashier_user_id" string="Cashier" context="{'group_by':'cashier_user_id'}"/>
+                    <filter name="by_category_id" string="Expense Category" context="{'group_by':'category_id'}"/>
+                    <filter name="by_expense_date" string="Expense Date" context="{'group_by':'expense_date'}"/>
+                    <filter name="by_state" string="Status" context="{'group_by':'state'}"/>
+                    <filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="voucher_action" model="ir.actions.act_window">
+        <field name="name">All Expense Vouchers</field>
+        <field name="res_model">gt.pos.expense.voucher</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Prepare a counter expense</p>
+            <p>Choose an assigned counter and open session, then attach the purchase receipt.</p>
+        </field>
+    </record>
+    <record id="category_action" model="ir.actions.act_window">
+        <field name="name">Expense Categories</field>
+        <field name="res_model">gt.pos.expense.category</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Define your first expense category</p>
+            <p>Map each category to an expense account for this company.</p>
+        </field>
+    </record>
+    <menuitem id="counter_menu" name="Counter Expenses" parent="point_of_sale.menu_point_root" sequence="25"/>
+    <menuitem id="voucher_menu" parent="counter_menu" action="voucher_action" sequence="1"/>
+    <menuitem id="category_menu" parent="counter_menu" action="category_action" sequence="2"/>
+</odoo>

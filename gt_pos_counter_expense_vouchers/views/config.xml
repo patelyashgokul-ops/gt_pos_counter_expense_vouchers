@@ -1,0 +1,36 @@
+<odoo>
+    <record id="counter_config" model="ir.ui.view">
+        <field name="name">pos.config.counter.expense</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Counter Expenses" groups="point_of_sale.group_pos_manager">
+                    <group>
+                        <field name="pev_enabled"/>
+                        <field name="pev_require_receipt"/>
+                        <field name="pev_user_ids" widget="many2many_tags" domain="[('share','=',False)]" options="{'no_create': True}"/>
+                    </group>
+                    <p class="text-muted">Assign users who have a counter expense role and Point of Sale access. Drafts do not change the drawer balance.</p>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="company_settings" model="ir.ui.view">
+        <field name="name">res.config.settings.counter.expense</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="point_of_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='point_of_sale']" position="inside">
+                <block title="Counter Expenses" groups="gt_pos_counter_expense_vouchers.group_accountant">
+                    <setting string="Expense clearing" company_dependent="1" groups="account.group_account_manager" help="Select a reconcilable current asset account.">
+                        <field name="pev_clearing_id" domain="[('account_type','=','asset_current'),('reconcile','=',True),('company_ids','parent_of',company_id)]" options="{'no_create': True}"/>
+                    </setting>
+                    <setting string="Expense posting" company_dependent="1" groups="account.group_account_manager" help="Select a general journal for this company.">
+                        <field name="pev_journal_id" domain="[('type','=','general'),('company_id','=',company_id)]" options="{'no_create': True}"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>
