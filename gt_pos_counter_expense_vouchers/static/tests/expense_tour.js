@@ -3,6 +3,7 @@ import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
 
 registry.category("web_tour.tours").add("CounterExpenseValidation", {
     steps: () => [
+        ...Chrome.startPoS(),
         Chrome.clickMenuButton(),
         Chrome.clickMenuDialogOption("Counter Expense"),
         { trigger: ".modal button:contains(Confirm Cash Payment)", run: "click" },
