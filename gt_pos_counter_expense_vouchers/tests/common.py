@@ -54,9 +54,9 @@ class ExpenseCommon(TestPoSCommon):
         cls.config.sudo().write(dict(pev_enabled=True, pev_user_ids=[Command.set(
             [cls.cashier.id, cls.second.id, cls.manager.id])]))
         cls.config.open_ui()
-        cls.session = cls.config.current_session_id
-        cls.session.set_opening_control(0, None)
-        cls.values = dict(pos_config_id=cls.config.id, pos_session_id=cls.session.id, category_id=cls.cat.id,
+        cls.pos_session = cls.config.current_session_id
+        cls.pos_session.set_opening_control(0, None)
+        cls.values = dict(pos_config_id=cls.config.id, pos_session_id=cls.pos_session.id, category_id=cls.cat.id,
                           company_id=cls.company.id, description='  Cleaning supplies  ', amount=4.25)
 
     def draft(self, **values):

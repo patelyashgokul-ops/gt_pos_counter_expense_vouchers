@@ -207,14 +207,14 @@ class TestPhaseOne(ExpenseCommon, HttpCase):
         self.assertEqual(before, counts())
 
     def test_35_standard_pos(self):
-        self.session.try_cash_in_out('in', 10, 'Float', self.env.user.partner_id.id)
-        self.session.try_cash_in_out('out', 2, 'Change', self.env.user.partner_id.id)
-        self.assertEqual(sum(self.session.bank_statement_line_ids.mapped('amount')), 8)
+        self.pos_session.try_cash_in_out('in', 10, 'Float', self.env.user.partner_id.id)
+        self.pos_session.try_cash_in_out('out', 2, 'Change', self.env.user.partner_id.id)
+        self.assertEqual(sum(self.pos_session.bank_statement_line_ids.mapped('amount')), 8)
 
     def test_backend_form(self):
         with Form(self.model.with_user(self.cashier)) as form:
             form.pos_config_id = self.config
-            form.pos_session_id = self.session
+            form.pos_session_id = self.pos_session
             form.category_id = self.cat
             form.amount = 2
             form.description = 'Paper'
@@ -263,3 +263,27 @@ class TestPhaseOne(ExpenseCommon, HttpCase):
         self.assertEqual(self.cat.code, 'JANITOR')
         with self.assertRaises(AccessError):
             self.cat.with_user(self.cashier).read(['account_id'])
+
+    def test_missing_cash_and_bad_accounts(self):
+        with self.assertRaises(ValidationError):
+            self.company.sudo().pev_clearing_id = self.company.sudo().pev_clearing_id.copy(
+                {'name': 'No reconciliation', 'reconcile': False})
+        with self.assertRaises(ValidationError):
+            self.draft(request_uuid='bad-key')
+        config = self.env['pos.config'].sudo().create({
+            'name': 'No cash', 'payment_method_ids': [Command.clear()],
+            'journal_id': self.invoice_journal.id,
+        })
+        config.payment_method_ids = [Command.clear()]
+        with self.assertRaises(ValidationError):
+            config.pev_enabled = True
+
+    def test_draft_permissions(self):
+        with self.assertRaises(AccessError):
+            self.model.with_user(self.outsider).create(self.values)
+        rec = self.draft()
+        with self.assertRaises(AccessError):
+            rec.with_user(self.second).write({'amount': 44})
+        with self.assertRaises(AccessError):
+            rec.with_user(self.cashier).unlink()
+        self.assertEqual(rec.amount, 4.25)
