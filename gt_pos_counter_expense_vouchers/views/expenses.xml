@@ -71,6 +71,15 @@
         <field name="name">Expense Decision</field><field name="res_model">gt.pos.expense.decision</field>
         <field name="view_mode">form</field><field name="target">new</field>
     </record>
+    <record id="event_list" model="ir.ui.view">
+        <field name="name">gt.pos.expense.event.list</field>
+        <field name="model">gt.pos.expense.event</field>
+        <field name="arch" type="xml"><list create="0" delete="0">
+                                    <field name="create_date"/><field name="actor_id"/><field name="previous"/><field name="result"/><field name="details"/><field name="revision"/><field name="filename"/>
+                                    <field name="evidence" filename="filename" widget="binary"/>
+                                    <field name="uploader_id" optional="hide"/><field name="uploaded_at" optional="hide"/>
+                                </list></field>
+    </record>
     <record id="voucher_form"  model="ir.ui.view">
         <field name="name">gt.pos.expense.voucher.form</field>
         <field name="model">gt.pos.expense.voucher</field>
@@ -92,6 +101,12 @@
                     <field name="state" widget="statusbar" statusbar_visible="draft,pending_review,needs_correction,approved,posted"/>
                 </header>
                 <sheet>
+                    <div name="button_box" class="oe_button_box">
+                        <button name="action_open_evidence" type="object" class="oe_stat_button" icon="fa-history" string="Evidence History" invisible="not submitted_at"/>
+                        <button name="action_open_entry" type="object" class="oe_stat_button" icon="fa-book" string="Cash Entry" groups="account.group_account_manager" context="{'voucher_link':'cash_move_id'}" invisible="not cash_move_id"/>
+                        <button name="action_open_entry" type="object" class="oe_stat_button" icon="fa-book" string="Cash Movement" groups="account.group_account_manager" context="{'voucher_link':'cash_statement_line_id'}" invisible="not cash_statement_line_id"/>
+                        <button name="action_open_entry" type="object" class="oe_stat_button" icon="fa-book" string="Expense Entry" groups="account.group_account_manager" context="{'voucher_link':'expense_move_id'}" invisible="not expense_move_id"/>
+                    </div>
                     <h1><field name="name" placeholder="New voucher"/></h1>
                     <p invisible="state != 'draft'" class="text-muted">Drafts record evidence only. No cash has been withdrawn by this voucher.</p>
                     <field name="currency_id" invisible="1"/>
@@ -144,13 +159,8 @@
                         </page>
                         <page string="History" invisible="not id">
                             <group><field name="reconciled_at"/></group>
-                            <field name="event_ids">
-                                <list create="0" delete="0">
-                                    <field name="create_date"/><field name="actor_id"/><field name="previous"/><field name="result"/><field name="details"/><field name="revision"/><field name="filename"/>
-                                    <field name="evidence" filename="filename" widget="binary"/>
-                                    <field name="uploader_id" optional="hide"/><field name="uploaded_at" optional="hide"/>
-                                </list>
-                            </field>
+                            <field name="event_ids"/>
+                            
                             <group>
                                 <group><field name="create_uid"/><field name="create_date"/><field name="write_uid"/><field name="write_date"/></group>
                                 <group invisible="state != 'cancelled'"><field name="cancelled_by"/><field name="cancelled_at"/><field name="cancellation_reason"/></group>

@@ -232,14 +232,14 @@ class Workflow(models.Model):
         return v._record(dict(state='pending_review', resubmitted_by=v.env.uid, resubmitted_at=fields.Datetime.now()),
                          _("Resubmitted for review."))
 
-    def _posting_inputs(self):
+    def _posting_inputs(self, preview=False):
         debit = self._eligible_item('approved')
         v = self.sudo()
         expense = v.approved_account_id.with_env(self.env)
         journal = v.posting_journal_id.with_env(self.env)
         if (not v.approved_by or not v.approved_at or v.amount != v.approved_amount
                 or v.category_id != v.approved_category_id or v.revision != v.approved_revision
-                or v.approved_receipt != v.receipt_revision or (v.has_receipt and not v.receipt_binary)):
+                or v.approved_receipt != v.receipt_revision or (not preview and v.has_receipt and not v.receipt_binary)):
             raise ValidationError(_("Check approval and receipt history."))
         validate_account(expense, self.company_id, 'expense')
         if (not journal or not journal.active or journal.type != 'general' or journal.company_id != self.company_id
@@ -266,7 +266,7 @@ class Workflow(models.Model):
                 try:
                     if not v.can_post:
                         raise AccessError(_("Posting permission missing."))
-                    v.with_company(v.company_id)._posting_inputs()
+                    v.with_company(v.company_id)._posting_inputs(preview=True)
                     v.readiness = _("Ready to Post")
                 except AccessError:
                     v.readiness = _("Posting permission missing.")
@@ -362,6 +362,24 @@ class Workflow(models.Model):
     def action_reconcile_return(self):
         with self.env.cr.savepoint():
             return self._authorized('accountant')._finish_return()
+
+    def action_open_evidence(self):
+        self.ensure_one()
+        self.check_access('read')
+        return dict(type='ir.actions.act_window', name=_("Receipt and review history"),
+                    res_model=EVENT, views=[(self.env.ref('gt_pos_counter_expense_vouchers.event_list').id, 'list')],
+                    domain=[('voucher_id', '=', self.id)], target='new')
+
+    def action_open_entry(self):
+        self.ensure_one()
+        self.check_access('read')
+        field = self.env.context.get('voucher_link')
+        if field not in ('cash_move_id', 'expense_move_id', 'cash_statement_line_id'):
+            raise ValidationError(_("Select a linked transaction."))
+        record = self[field]
+        record.ensure_one()
+        record.check_access('read')
+        return dict(type='ir.actions.act_window', res_model=record._name, res_id=record.id, views=[(False, 'form')])
 
     def action_print(self):
         self.check_access('read')

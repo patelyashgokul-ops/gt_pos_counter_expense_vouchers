@@ -172,3 +172,16 @@ class TestWithdrawal(ExpenseCommon, HttpCase):
         self.assertEqual(self.submit()['reference'], self.voucher().name)
         with self.assertRaises(UserError):
             self.submit(request_uuid=str(uuid4()))
+
+        voucher = self.voucher()
+        voucher.with_user(self.manager).action_approve()
+        accountant = voucher.with_user(self.accountant)
+        accountant.action_post_expense()
+        self.assertEqual(accountant.action_post_expense()['res_id'], voucher.expense_move_id.id)
+        self.assertEqual(voucher.state, 'posted')
+        self.assertEqual(s.bank_statement_id.balance_end, 1325)
+        self.assertEqual(voucher.expense_move_id.line_ids.filtered(
+            lambda line: line.account_id == voucher.approved_account_id).debit, 25)
+        self.assertTrue(voucher.cash_move_id.line_ids.full_reconcile_id)
+        self.assertIn(voucher.name, accountant.env['ir.actions.report']._render_qweb_html(
+            'gt_pos_counter_expense_vouchers.voucher_print', voucher.ids)[0].decode())
