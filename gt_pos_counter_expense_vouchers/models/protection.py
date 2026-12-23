@@ -116,3 +116,19 @@ class Full(models.Model):
     def unlink(self):
         guard_match(self.sudo().reconciled_line_ids)
         return super().unlink()
+
+class Module(models.Model):
+    _inherit = 'ir.module.module'
+
+    def _check_voucher_removal(self):
+        if 'gt_pos_counter_expense_vouchers' in self.mapped('name') and self.env[SEQ].sudo().search_count(
+                [('submitted_at', '!=', False)], limit=1):
+            raise UserError(self.env._("Counter expenses have financial history. Disable the feature instead of uninstalling."))
+
+    def button_uninstall(self):
+        (self | self.downstream_dependencies())._check_voucher_removal()
+        return super().button_uninstall()
+
+    def module_uninstall(self):
+        self._check_voucher_removal()
+        return super().module_uninstall()
