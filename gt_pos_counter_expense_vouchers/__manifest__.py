@@ -8,6 +8,7 @@
     'support': 'patelyash.gokul@gmail.com',
     'license': 'OPL-1',
     'price': 29.00,
+    'images': ['static/description/banner.png'],
     'currency': 'USD',
     'depends': ['point_of_sale', 'account', 'mail'],
     'data': ['security/groups.xml', 'security/ir.access.csv', 'views/config.xml', 'views/expenses.xml', 'views/report.xml'],
