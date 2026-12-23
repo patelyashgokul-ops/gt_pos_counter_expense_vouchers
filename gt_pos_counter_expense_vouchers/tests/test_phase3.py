@@ -313,7 +313,6 @@ class TestLifecycle(ExpenseCommon):
         reverse = move._reverse_moves()
         reverse.action_post()
         pair = (move | reverse).line_ids.filtered(lambda l: l.account_id == self.company.sudo().pev_clearing_id)
-        pair.reconcile()
         self.assertTrue(pair.full_reconcile_id)
         pair.remove_move_reconcile()
         self.assertFalse(pair.full_reconcile_id)
