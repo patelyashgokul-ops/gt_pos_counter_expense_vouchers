@@ -78,6 +78,22 @@ class Workflow(models.Model):
     _return_move = models.Constraint('UNIQUE(return_move_id)', 'Return move already linked.')
     _return_key = models.Constraint('UNIQUE(return_uuid)', 'Return identifier already used.')
 
+    def init(self):
+        super().init()
+        # Phase 2 used a higher development version than the commercial release.
+        # Odoo skips versioned upgrade scripts in that direction.
+        # Before corrections existed all submitted classifications and uploads were original.
+        self.env.cr.execute("""
+            UPDATE gt_pos_expense_voucher
+               SET original_category_id = category_id,
+                   revision = 1,
+                   receipt_revision = CASE WHEN has_receipt THEN 1 ELSE 0 END,
+                   uploader_id = CASE WHEN has_receipt THEN cashier_user_id END,
+                   uploaded_at = CASE WHEN has_receipt THEN submitted_at END
+             WHERE submitted_at IS NOT NULL AND original_category_id IS NULL
+               AND COALESCE(revision, 1) <= 1 AND uploaded_at IS NULL
+        """)
+
     def _role(self, role):
         user = self.env.user
         if not user.has_group(ROLE + role):
