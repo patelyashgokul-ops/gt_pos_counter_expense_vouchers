@@ -145,7 +145,8 @@ class TestLifecycle(ExpenseCommon):
     def test_failure_rollback(self):
         v = self.pay()
         a = self.approve(v)
-        for model, method in [('account.move', 'action_post'), ('account.move.line', 'reconcile')]:
+        for model, method in [('account.move', 'create'), ('account.move', 'action_post'),
+                              ('account.move.line', 'reconcile'), (v._name, '_record')]:
             with patch.object(type(self.env[model]), method, side_effect=UserError('injected')), self.assertRaisesRegex(UserError, 'injected'):
                 a.action_post_expense()
             self.assertFalse(self.env['account.move'].sudo().search([('ref', '=', v.name)]))
@@ -281,3 +282,23 @@ class TestLifecycle(ExpenseCommon):
         with patch.object(type(self.manager), '_has_cash_move_permission', return_value=False):
             with self.assertRaises(AccessError):
                 v.with_user(self.manager).action_return_cash(self.pos_session.id, 25, 'Refund', True)
+
+    def test_history_retention(self):
+        module = self.env['ir.module.module'].sudo().search([('name', '=', 'gt_pos_counter_expense_vouchers')])
+        v = self.pay()
+        for operation in (module.button_uninstall, module.module_uninstall):
+            with self.assertRaisesRegex(UserError, 'financial history'):
+                operation()
+        self.assertEqual(v.cash_move_id.state, 'posted')
+        self.assertTrue(v.receipt_binary)
+
+    def test_return_matching_rollback(self):
+        v = self.pay()
+        v.with_user(self.manager).action_return_cash(self.pos_session.id, 25, 'Refund', True)
+        accountant = v.with_user(self.accountant)
+        with patch.object(type(v), '_record', side_effect=UserError('injected')), self.assertRaisesRegex(UserError, 'injected'):
+            accountant.action_reconcile_return()
+        self.assertFalse((v.cash_move_id | v.return_move_id).line_ids.full_reconcile_id)
+        self.assertFalse(v.reconciled_at)
+        accountant.action_reconcile_return()
+        self.assertTrue(v.reconciled_at)

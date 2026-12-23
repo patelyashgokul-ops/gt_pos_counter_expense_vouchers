@@ -97,11 +97,11 @@ export class ExpenseDialog extends Component {
         }
     }
 
-    async history() {
+    async history(offset = 0) {
         this.state.busy = true;
         this.state.error = "";
         try {
-            this.state.history = await this.call("pev_history");
+            this.state.history = await this.call("pev_history", offset);
         } catch {
             this.state.error = _t("Cannot load history. Check connection and access.");
         } finally {

@@ -150,15 +150,19 @@ class Session(models.Model):
                     categories=[dict(id=c.id, name=c.name, code=c.code,
                                      required=session.config_id.pev_require_receipt or c.receipt_required) for c in cats])
 
-    def pev_history(self):
+    def pev_history(self, offset=0):
+        if type(offset) is not int or not 0 <= offset < 2**31:
+            raise ValidationError(_("Invalid history offset."))
         session = self._expense_session()
         own = not session.env.user.has_group(ROLE + 'manager')
         domain = [('pos_session_id', '=', session.id), ('submitted_at', '!=', False)]
         if own:
             domain.append(('cashier_user_id', '=', session.env.uid))
-        records = session.env[SEQ].search(domain, order='submitted_at desc, id desc')
-        return dict(own=own, total=session.company_id.currency_id.round(sum(records.mapped('amount'))),
-                    rows=[v._summary() for v in records])
+        vouchers = session.env[SEQ]
+        records = vouchers.search(domain, order='submitted_at desc, id desc', offset=offset, limit=51)
+        total = vouchers._read_group(domain, [], ['amount:sum'])[0][0] or 0
+        return dict(own=own, total=session.company_id.currency_id.round(total),
+                    offset=offset, more=len(records) > 50, rows=[v._summary() for v in records[:50]])
 
     def _previous_expense(self, key, digest=None):
         voucher = self.env[SEQ].sudo().search([('company_id', '=', self.company_id.id), ('request_uuid', '=', key)])

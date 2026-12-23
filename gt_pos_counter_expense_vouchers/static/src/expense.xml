@@ -12,7 +12,7 @@
                     <strong t-esc="this.pos.config.name"/> · <span t-esc="this.props.options.session"/>
                     <div class="text-muted">Signed in as <span t-esc="this.props.options.cashier"/> · <span t-esc="this.props.options.currency"/></div>
                 </div>
-                <button t-if="!this.state.history" class="btn btn-secondary btn-lg" t-on-click="this.history" t-att-disabled="this.state.busy">Session history</button>
+                <button t-if="!this.state.history" class="btn btn-secondary btn-lg" t-on-click="() => this.history()" t-att-disabled="this.state.busy">Session history</button>
                 <button t-else="" class="btn btn-secondary btn-lg" t-on-click="() => this.state.history = false">Back</button>
             </div>
             <div t-if="this.state.history">
@@ -23,7 +23,12 @@
                         <span t-if="row.receipt">Receipt attached</span><span t-else="">No receipt</span>
                     </div>
                 </div>
+                <div class="d-flex gap-2 my-2">
+                    <button t-if="this.state.history.offset" class="btn btn-secondary" t-att-disabled="this.state.busy" t-on-click="() => this.history(this.state.history.offset - 50)">Newer</button>
+                    <button t-if="this.state.history.more" class="btn btn-secondary" t-att-disabled="this.state.busy" t-on-click="() => this.history(this.state.history.offset + 50)">Older</button>
+                </div>
                 <div class="border-top pt-3 fs-4">
+                    <div class="small text-muted">Gross withdrawals before cash returns</div>
                     <span t-if="this.state.history.own">My session total</span><span t-else="">Session total</span>
                     <strong class="float-end" t-esc="this.pos.formatCurrency(this.state.history.total)"/>
                 </div>
