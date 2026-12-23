@@ -201,3 +201,28 @@ class TestWithdrawal(ExpenseCommon, HttpCase):
         self.assertTrue(voucher.cash_move_id.line_ids.full_reconcile_id)
         self.assertIn(voucher.name, accountant.env['ir.actions.report']._render_qweb_html(
             'gt_pos_counter_expense_vouchers.voucher_print', voucher.ids)[0].decode())
+
+    def _ordinary_operations(self):
+        s = self.pos_session
+        self.order(12, True)
+        self.method = self.bank_pm1
+        self.order(18, True)
+        self.method = self.cash_pm1
+        partner = self.cashier.partner_id.id
+        self.register.try_cash_in_out('in', 8, 'Change', partner)
+        self.register.try_cash_in_out('out', 3, 'Float', partner)
+        line = s.bank_statement_line_ids.filtered(lambda l: l.amount == -3)
+        self.register.delete_cash_in_out(line.id, partner)
+        self.assertFalse(line.exists())
+        self.assertEqual(s.get_closing_control_data()['default_cash_details']['amount'], 8)
+        s.close_session_from_ui({self.method.id: 8})
+        self.assertEqual(s.state, 'closed')
+        self.assertEqual(s.bank_statement_id.balance_end, 8)
+        self.assertFalse(self.model.sudo().search([('pos_session_id', '=', s.id)]))
+
+    def test_ordinary_enabled(self):
+        self._ordinary_operations()
+
+    def test_ordinary_disabled(self):
+        self.config.sudo().pev_enabled = False
+        self._ordinary_operations()

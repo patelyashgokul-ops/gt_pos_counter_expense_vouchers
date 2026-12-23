@@ -302,3 +302,18 @@ class TestLifecycle(ExpenseCommon):
         self.assertFalse(v.reconciled_at)
         accountant.action_reconcile_return()
         self.assertTrue(v.reconciled_at)
+
+    def test_unrelated_entry(self):
+        journal = self.company.sudo().pev_journal_id
+        move = self.env['account.move'].sudo().create(dict(journal_id=journal.id, line_ids=[
+            Command.create(dict(account_id=self.company.sudo().pev_clearing_id.id, balance=5)),
+            Command.create(dict(account_id=self.cat.account_id.id, balance=-5)),
+        ]))
+        move.action_post()
+        reverse = move._reverse_moves()
+        reverse.action_post()
+        pair = (move | reverse).line_ids.filtered(lambda l: l.account_id == self.company.sudo().pev_clearing_id)
+        pair.reconcile()
+        self.assertTrue(pair.full_reconcile_id)
+        pair.remove_move_reconcile()
+        self.assertFalse(pair.full_reconcile_id)
